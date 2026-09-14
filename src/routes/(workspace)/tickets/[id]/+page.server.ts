@@ -450,7 +450,11 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const entryId = String(form.get('entryId') ?? '');
 		const db = getDb(platform!);
-		await deleteTimeEntry(db, entryId);
+		try {
+			await deleteTimeEntry(db, entryId);
+		} catch (e) {
+			return fail(400, { error: e instanceof Error ? e.message : 'Failed to delete the time entry.' });
+		}
 		return { success: true };
 	}
 };

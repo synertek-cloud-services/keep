@@ -477,9 +477,11 @@ export const attachments = sqliteTable('attachments', {
 
 export const timeEntries = sqliteTable('time_entries', {
 	id: text('id').primaryKey(),
-	ticketId: text('ticket_id')
-		.notNull()
-		.references(() => tickets.id, { onDelete: 'cascade' }),
+	// Null for internal (non-ticket) time — meetings, admin work, entered
+	// directly on a Timesheet rather than via a ticket. Ticket-bound and
+	// internal time share this one ledger rather than a parallel table, same
+	// as every other single-entity-table convention in this schema.
+	ticketId: text('ticket_id').references(() => tickets.id, { onDelete: 'cascade' }),
 	resourceId: text('resource_id')
 		.notNull()
 		.references(() => users.id),
@@ -512,6 +514,33 @@ export const timeEntries = sqliteTable('time_entries', {
 	billable: integer('billable', { mode: 'boolean' }).notNull().default(true),
 	createdAt: integer('created_at').notNull()
 });
+
+// A row only exists once a week has been submitted — an untouched week is
+// implicitly open/editable, so the common case (nobody has submitted yet)
+// needs no row at all. 'rejected' is deliberately not locked: that's how a
+// resource gets the week back to fix and resubmit. periodStart is the
+// Monday 00:00 organization-local instant, stored as UTC epoch seconds —
+// same "date-only value stored as UTC epoch" convention as
+// contracts.startDate/endDate and timeEntries.workDate.
+export const timesheets = sqliteTable(
+	'timesheets',
+	{
+		id: text('id').primaryKey(),
+		resourceId: text('resource_id')
+			.notNull()
+			.references(() => users.id),
+		periodStart: integer('period_start').notNull(),
+		status: text('status', { enum: ['submitted', 'approved', 'rejected'] }).notNull(),
+		submittedAt: integer('submitted_at'),
+		approvedAt: integer('approved_at'),
+		approvedBy: text('approved_by').references(() => users.id),
+		rejectedAt: integer('rejected_at'),
+		rejectionReason: text('rejection_reason'),
+		createdAt: integer('created_at').notNull(),
+		updatedAt: integer('updated_at').notNull()
+	},
+	(t) => [uniqueIndex('timesheets_one_per_resource_period').on(t.resourceId, t.periodStart)]
+);
 
 // ─────────────────────────────────────────────────────────────────────────
 // Dashboards & widgets — normalized, per Beacon's actual pattern (not a

@@ -8,7 +8,16 @@ export type NavRole = 'admin' | 'tech';
 // Not all icon names are nav-specific (e.g. 'columns' is used by the ticket
 // list's column-chooser button) — this lives here simply because it's the
 // first catalog Icon.svelte needed a shared type from.
-export type IconName = 'grid' | 'ticket' | 'contract' | 'gear' | 'chevron' | 'columns' | 'calendar' | 'paperclip';
+export type IconName =
+	| 'grid'
+	| 'ticket'
+	| 'contract'
+	| 'gear'
+	| 'chevron'
+	| 'columns'
+	| 'calendar'
+	| 'paperclip'
+	| 'timesheets';
 
 export interface NavLink {
 	label: string;
@@ -78,6 +87,15 @@ export const NAV_SECTIONS: NavSection[] = [
 		links: [{ label: 'All Contracts', href: '/contracts' }]
 	},
 	{
+		id: 'timesheets',
+		label: 'Timesheets',
+		icon: 'timesheets',
+		// No minRole — every tech and admin logs and submits their own
+		// timesheet. Admin oversight ("All Timesheets") lives as a link under
+		// the Admin section below instead, same as Companies.
+		links: [{ label: 'My Timesheet', href: '/timesheets', isActive: (u) => u.pathname === '/timesheets' && u.search === '' }]
+	},
+	{
 		id: 'admin',
 		label: 'Admin',
 		icon: 'gear',
@@ -106,7 +124,8 @@ export const NAV_SECTIONS: NavSection[] = [
 		links: [
 			{ label: 'General Settings', href: '/settings/general' },
 			{ label: 'Ticket Workspace', href: '/settings/ticket-workspace' },
-			{ label: 'Companies', href: '/companies' }
+			{ label: 'Companies', href: '/companies' },
+			{ label: 'All Timesheets', href: '/timesheets?all=1', isActive: (u) => u.pathname === '/timesheets' && u.search.includes('all=1') }
 		]
 	}
 ];

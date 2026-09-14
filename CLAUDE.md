@@ -25,10 +25,12 @@ src/
     ticketColumns.ts   TICKET_COLUMNS catalog + per-user column-visibility resolution (see "Ticket list" below)
     ticketPageSize.ts  Shared page-size catalog + per-user page-size resolution
     listPreferences.ts Generic per-list preference parsing for newer list pages
+    timesheetPeriod.ts PURE — no DB. Monday-boundary math for the weekly Timesheets period (see "Timesheets" below)
     server/
       db/            schema.ts (Drizzle) + index.ts (getDb(platform))
       auth/           session.ts, password.ts, oidc.ts, apiKeys.ts
       tickets.ts      Shared ticket core: createTicket/triage/setStatus/assign/clientReply/notes/timeEntries
+      timesheets.ts   Shared time-entry billing resolution + Timesheets submit/approve/reject/reopen (see "Timesheets" below)
       ticketNumber.ts Atomic per-day sequential numbering
       ticketSort.ts   Validated sort-key set + Drizzle order-by resolution for the ticket list (see "Ticket list" below)
       companySort.ts  Validated company-directory sort resolution
@@ -37,10 +39,10 @@ src/
       users.ts        Per-user list-preference writes
       routing.ts      Issue-type -> queue resolution
       dashboardData.ts Widget aggregation queries
-    components/      SlaCountdown.svelte, DonutChart.svelte, Sidebar.svelte, Icon.svelte, ColumnChooserModal.svelte
+    components/      SlaCountdown.svelte, DonutChart.svelte, Sidebar.svelte, Icon.svelte, ColumnChooserModal.svelte, AddInternalTimeModal.svelte
   routes/
     (auth)/          login, sso-callback — ungated
-    (app)/           Service Desk + Dashboard — gated by (app)/+layout.server.ts (any logged-in user)
+    (app)/           Service Desk + Dashboard + Timesheets — gated by (app)/+layout.server.ts (any logged-in user)
     (admin)/         Admin module — gated by (admin)/+layout.server.ts (role='admin' only)
     api/tickets/ingest/  External integration endpoint — API-key authenticated, NOT session-gated
 ```
@@ -138,9 +140,9 @@ One system default dashboard (`is_default=1`), normalized `dashboard_widgets` ta
 
 ## Navigation
 
-Sidebar is a Beacon-ported accordion (`src/lib/components/Sidebar.svelte`), not a flat link list: every section stays visible as a collapsible header (icon + label + chevron) that toggles independently — multiple sections can be open at once, it's not a single-open accordion. Fully data-driven off `src/lib/navigation.ts`'s `NAV_SECTIONS` catalog (same "const array of typed objects with a stable key" idiom used throughout this codebase — see `WIDGET_TYPES`/`TICKET_COLUMNS`). Current order: Dashboard, Service Desk, Contracts, Admin.
+Sidebar is a Beacon-ported accordion (`src/lib/components/Sidebar.svelte`), not a flat link list: every section stays visible as a collapsible header (icon + label + chevron) that toggles independently — multiple sections can be open at once, it's not a single-open accordion. Fully data-driven off `src/lib/navigation.ts`'s `NAV_SECTIONS` catalog (same "const array of typed objects with a stable key" idiom used throughout this codebase — see `WIDGET_TYPES`/`TICKET_COLUMNS`). Current order: Dashboard, Service Desk, Contracts, Timesheets, Admin.
 
-A section's links can be flat (`links`) or organized into labeled sub-clusters (`groups`, e.g. Admin's "Service Desk"/"Access" clusters) — this exists so a section doesn't itself recreate the flat-list-crowding problem as it grows (Admin already mixes cross-cutting settings like Users/SSO/API Keys with what's really per-module config like Queues/SLA Policies/Issue Types/Routing Rules). **Adding a future top-level module (Contracts, Timesheets, etc. — all on the near-term roadmap) is one more `NAV_SECTIONS` entry plus its routes — no `Sidebar.svelte`/`app.css` changes needed.** That extensibility was the explicit design goal.
+A section's links can be flat (`links`) or organized into labeled sub-clusters (`groups`, e.g. Admin's "Service Desk"/"Access" clusters) — this exists so a section doesn't itself recreate the flat-list-crowding problem as it grows (Admin already mixes cross-cutting settings like Users/SSO/API Keys with what's really per-module config like Queues/SLA Policies/Issue Types/Routing Rules). **Adding a future top-level module is one more `NAV_SECTIONS` entry plus its routes — no `Sidebar.svelte`/`app.css` changes needed.** That extensibility was the explicit design goal, now validated twice over (Contracts, then Timesheets). `NavLink` itself has no per-link role gate — an admin-only link within an otherwise open section (Timesheets' own "All Timesheets" oversight view) is added to an already-admin-gated section instead (it lives under Admin, alongside Companies) rather than extending the type for one case.
 
 Icons are hand-authored inline SVG in `src/lib/components/Icon.svelte` (a `name` prop switching over literal `<svg>` markup, not `{@html}` — keeps everything statically checked), reusing Beacon's exact path data where a concept maps 1:1 (gear, grid, chevron) rather than pulling in an icon library. `IconName` currently lives in `navigation.ts` even though it's used beyond nav (e.g. the ticket list's Columns button, sortable-column chevrons) — noted inline as incidental, not worth relocating yet.
 
@@ -164,6 +166,18 @@ Admin → Companies is the second paginated list and deliberately uses a lighter
 Contracts is an admin-managed top-level module under `(app)/(admin)/contracts`. A contract belongs to one company and records lifecycle status, type, billing model, date-only UTC start/end values, fixed fee, included minutes, hourly/overage rate, and whether it is the company's default. Currency is always stored as integer cents and included time as integer minutes; the partial unique index `contracts_one_default_per_company` enforces at most one default contract per company. The directory uses the same curated search/filter/sort/pagination pattern as Companies, with its page-size preference under the `contracts` key in `users.listPreferences`.
 
 Tickets consume contracts through a nullable `tickets.contractId`. Both manual and Integration creation resolve the eligible company default in the shared ticket core. New time entries copy that ticket association plus `contractBillingModel` and `contractRateCents`; those fields are historical snapshots, so editing contract terms later does not rewrite billing context already recorded. Invoice generation and included-hours consumption math remain deferred.
+
+## Timesheets
+
+`time_entries.ticketId` is nullable: a `null` row is internal (non-ticket) time — meetings, admin work — entered directly on `/timesheets` rather than through a ticket. Internal and ticket-bound time share one ledger and one Work Types catalog for categorization; there is deliberately no separate "Internal Time Codes" table. `src/lib/server/timesheets.ts`'s `resolveTimeEntryBilling()` holds the Work Type / Resource Role / org-settings / `calculateBillableMinutes` resolution shared by both `tickets.ts`'s `addTimeEntry` (ticket-bound, layers on the contract snapshot) and `timesheets.ts`'s `addInternalTimeEntry` (no contract fields) — don't duplicate that resolution logic at a third call site; extend the shared function instead.
+
+A `timesheets` row is keyed by `(resourceId, periodStart)` — `periodStart` is the Monday 00:00 UTC instant of the calendar week (`src/lib/timesheetPeriod.ts`'s `periodStartFor()`, pure/no-DB, same idiom as `sla.ts`). **The row only exists once a week is submitted** — status is `'submitted' | 'approved' | 'rejected'` with no stored `'draft'`; an untouched week has no row and is implicitly open. A period is locked (blocks new/deleted time entries, ticket-bound or internal) only while its `timesheets` row is `submitted` or `approved` — `rejected` is deliberately unlocked, since that's how a tech gets the week back to fix and resubmit (reusing the same row via the `(resourceId, periodStart)` unique index, not inserting a duplicate). `assertPeriodOpen()` is the one lock check, called from `addTimeEntry`, `addInternalTimeEntry`, and `deleteTimeEntry` alike.
+
+**`periodStartFor()` expects a day-aligned (UTC-midnight) input** — same precondition as every other date-only field in this schema (`contracts.startDate`/`endDate`, `time_entries.workDate`). Computing "this week" from `Date.now()` without first flooring through `utcDayStart()` (`lib/server/contracts.ts`) silently produces a period start with a leftover time-of-day component, which then excludes that day's own entries from the `gte`/`lte` date-range query — a real bug hit once already in this repo's history (caught only by live browser testing, not by type-check or unit tests). Always floor first.
+
+No per-resource designated approvers or manager hierarchy — Keep's 2-tier role model (`admin`/`tech`) means any admin can approve/reject/reopen any tech's timesheet. `reopen` (admin-only) deletes the `timesheets` row outright, the escape hatch for correcting an already-approved week without a full reject/resubmit cycle. No time-off requests, PTO entitlements, or missing-day submit validation — deferred, not built, the same way Contracts v1 stopped at term tracking without invoicing.
+
+`(app)/timesheets/+page.server.ts` serves both views off one route: default is the current user's own week (`?week=YYYY-MM-DD` overrides), `?all=1` (admin-only, checked inline — this route isn't under the `(admin)` layout group, same as `/tickets`) is the oversight list with Approve/Reject/Reopen, using the Companies/Contracts curated-pagination pattern with its page-size preference under the `timesheets` key in `users.listPreferences`.
 
 ## Ticket ingestion API
 
