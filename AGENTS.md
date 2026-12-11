@@ -88,3 +88,10 @@ Repository rules and invariants for AI assistants. Read `CLAUDE.md` for architec
 - The attachment milestone is commit `2202e09`; migration `0013_misty_eddie_brock.sql` is applied locally. At handoff, 68 tests pass, `pnpm check` reports 0 errors/0 warnings, the production build passes, and no dev server is running.
 - Likely next work is attachment polish (preview/virus-scanning or richer client-visible delivery only if requirements justify it), then Timesheets, then contract consumption/invoicing rules.
 - Treat `PROJECT_LOG.md` as the current handoff record and add a new newest-first entry after substantial project work or an important decision.
+
+## Estate map
+
+Cross-repo facts (which GitHub org, Cloudflare account and deploy path each product uses)
+live in the private repo `synertek-cloud-services/estate` (`ESTATE.md`). If this repo's
+docs disagree with it, flag the disagreement instead of choosing a side. Never put account
+IDs, tokens or secrets in docs.
