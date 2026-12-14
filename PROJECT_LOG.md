@@ -4,6 +4,10 @@ Running session-by-session log of status, decisions, and open follow-ups. Newest
 
 ---
 
+## 2026-12-13 — single agent instruction file
+
+Docs only. `CLAUDE.md` merged into `AGENTS.md` and deleted: Claude Code (2.1.277+) and Codex both read `AGENTS.md` natively, and a `CLAUDE.md` makes Claude ignore it. The two files had drifted: `CLAUDE.md` said to use `make`, `AGENTS.md` said `make` is unavailable and to use `pnpm`; `AGENTS.md` still listed Timesheets as next work although Timesheets v1 shipped 2026-09-14. Resolved by listing plain `pnpm`/`node` commands only (including the demo-data scripts) and not using `make`: the owner does not run it and the `Makefile` wraps `npx` instead of `pnpm` (make is installed in WSL, so the earlier "unavailable" note was wrong). Marked Timesheets shipped.
+
 ## 2026-09-14 — Timesheets v1, and a reference-source pivot
 
 The user lost live access to Autotask, which had been this project's running UX reference throughout (Companies, Contracts, the ticket workspace, and the time-entry modal were all explicitly "Autotask-informed"). Confirmed Autotask's *published help documentation* (`autotask.net/help`, mirrored at `ww1`/`ww2`/`ww6` subdomains) is still public with no login, so that becomes the reference going forward instead of the live product — expect more independent layout/interaction calls than earlier sessions, guided by the docs' described workflow rather than pixel-level UI.
