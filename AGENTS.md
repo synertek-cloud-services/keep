@@ -146,22 +146,22 @@ src/
 
 **Local full-stack testing gotcha**: `vite dev` runs the app inside a real `workerd` process (via adapter-cloudflare's dev integration) backed by a local SQLite file under `.wrangler/state`. Killing that process with `kill -9` (or `pkill -9`) instead of a graceful signal can leave the D1 SQLite file's WAL/lock state inconsistent — the next `vite dev` start then fails immediately with `SQLITE_BUSY` ("database is locked") or `SQLITE_CANTOPEN` on every request touching the DB. Hit and fixed once already in this repo's history. Fix: stop the dev server gracefully where possible; if you're already stuck, `rm -rf .wrangler/state` and re-run `make migrate-local` (this destroys local data, so re-bootstrap the first admin user afterward — see below).
 
-### Commands (make shortcuts)
+### Commands
 
-The Architecture rules above use `pnpm` directly (`pnpm check`, `pnpm test`, `pnpm build`, `pnpm exec drizzle-kit generate`, `pnpm exec wrangler d1 migrations apply keep --local`). Where `make` is not available, use those. The demo-data targets exist only as `make` targets (see `Makefile` and `scripts/`).
+Use `pnpm` and `node` directly; do not use `make`. The owner does not run it, and the `Makefile` wraps `npx` rather than `pnpm`, so it is only a reference for what each target does.
 
 ```bash
-make dev              # vite dev
-make build             # production build
-make deploy             # build + wrangler deploy
-make migrate-local      # apply pending D1 migrations locally
-make migrate-remote     # apply pending D1 migrations to production
-make db-generate        # drizzle-kit generate
-make type-check         # svelte-kit sync + svelte-check
-make test               # vitest run
-make seed-demo-local WORLD=matrix   # seed fictional demo data locally (see "Demo data" below)
-make seed-demo-reset WORLD=matrix   # full local D1 rebuild + reseed — destructive, wipes real users too
-make test-demo-worlds               # structural validation of the demo-world data, no DB needed
+pnpm dev                                   # vite dev
+pnpm build                                 # production build
+pnpm check                                 # svelte-kit sync + svelte-check (type-check)
+pnpm test                                  # vitest run
+pnpm exec drizzle-kit generate             # generate a migration after editing schema.ts
+pnpm exec wrangler d1 migrations apply keep --local    # apply migrations locally
+pnpm exec wrangler d1 migrations apply keep --remote   # production: only with explicit approval
+pnpm exec wrangler deploy                  # after pnpm build; see the estate before deploying
+node scripts/seed-demo.mjs --world <matrix|minecraft|holy-grail|fallout|star-trek> --local   # fictional demo data
+node scripts/seed-demo.mjs --world <name> --local --reset --yes   # DESTRUCTIVE: rebuilds local D1 and deletes real users (see rules above)
+node scripts/test-demo-worlds.mjs          # structural validation of demo-world data, no DB needed
 ```
 
 ### Secrets — never commit these

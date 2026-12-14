@@ -6,7 +6,7 @@ Running session-by-session log of status, decisions, and open follow-ups. Newest
 
 ## 2026-12-13 — single agent instruction file
 
-Docs only. `CLAUDE.md` merged into `AGENTS.md` and deleted: Claude Code (2.1.277+) and Codex both read `AGENTS.md` natively, and a `CLAUDE.md` makes Claude ignore it. The two files had drifted: `CLAUDE.md` said to use `make`, `AGENTS.md` said `make` is unavailable and to use `pnpm`; `AGENTS.md` still listed Timesheets as next work although Timesheets v1 shipped 2026-09-14. Resolved by keeping the `pnpm` commands as primary with the `make` targets as shortcuts (demo-data targets exist only as `make`), and marking Timesheets shipped. Open: confirm whether `make` is actually unavailable on the owner laptop.
+Docs only. `CLAUDE.md` merged into `AGENTS.md` and deleted: Claude Code (2.1.277+) and Codex both read `AGENTS.md` natively, and a `CLAUDE.md` makes Claude ignore it. The two files had drifted: `CLAUDE.md` said to use `make`, `AGENTS.md` said `make` is unavailable and to use `pnpm`; `AGENTS.md` still listed Timesheets as next work although Timesheets v1 shipped 2026-09-14. Resolved by listing plain `pnpm`/`node` commands only (including the demo-data scripts) and not using `make`: the owner does not run it and the `Makefile` wraps `npx` instead of `pnpm` (make is installed in WSL, so the earlier "unavailable" note was wrong). Marked Timesheets shipped.
 
 ## 2026-09-14 — Timesheets v1, and a reference-source pivot
 
